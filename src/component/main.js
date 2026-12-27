@@ -1,92 +1,60 @@
-import React from 'react';
-import '../App.css';
-
-class MAIN extends React.Component {
-
-    constructor(props) {
-        super(props);
-        const {selected_id} = this.props
-        this.state = {
-            selected_id: selected_id,
-            isLoading: true
-        }
-    }
-
-    getQueryVariable(variable) {
-        var query = window.location.search.substring(1);
-        var vars = query.split("&");
-        for (var i = 0; i < vars.length; i++) {
-            var pair = vars[i].split("=");
-            if (pair[0] === variable) {
-                return pair[1];
-            }
-        }
-        return (false);
-    }
-
-    componentDidMount() {
-        this.setState({isLoading: true});
-        let selected = this.state.selected_id
-
-        if (this.getQueryVariable('id') !== false) {
-            selected = this.getQueryVariable('id')
-            this.setState({selected_id: selected})
-        }
-
-        fetch(process.env.PUBLIC_URL + '/distractors/' + selected + '.json')
-                .then(response => response.json())
-                .then(data => this.setState({data: data, isLoading: false}))
-    }
-
-    render() {
-
-        if (this.state.isLoading) {
-            return <p>Loading ...</p>;
-        }
-        return (
-            <div id="main">
-                <article className="post">
-                    <header>
-                        <div className="title">
-                            <h2>ID: {this.state.selected_id}</h2>
-                        </div>
-
-                    </header>
-
-                    <div className="mini-posts">
-                        <div>
-                            <h2>Context</h2>
-                            <p>{this.state.data.article} </p>
-                        </div>
-                        <div>
-                            <h2>Question</h2>
-                            <h3>{this.state.data.questions}</h3>
-                            <h2>Model generate result</h2>
-                            <ul>
-                                {this.state.data.options.model.map((key, index) => (
-                                    <li key={key + index}
-                                        style={{color: index === this.state.data.answer.model ? "crimson" : "black"}}>
-                                        {key}
-                                    </li>
-                                ))}
-                            </ul>
-                            <br/>
-                            <h2>Human generate result</h2>
-                            <ul>
-                                {this.state.data.options.human.map((key, index) => (
-                                    <li key={key + index}
-                                        style={{color: index === this.state.data.answer.human ? "crimson" : "black"}}>
-                                        {key}
-                                    </li>
-                                ))}
-                            </ul>
-                        </div>
-                    </div>
-
-                </article>
-            </div>
-        );
-    }
+function Column({source, choices}) {
+  const title = source === "model" ? "Model" : "Human";
+  const key = choices?.find(choice => choice.correct);
+  return (
+    <section className="column" data-source={source} aria-labelledby={source}>
+      <h2 id={source}>{title}
+        {key && <small>{choices.length - 1} distractor{choices.length === 2 ? "" : "s"}</small>}
+      </h2>
+      {choices ? (
+        <ol aria-label={title + " options"}>
+          {choices.map(({text, letter, correct, duplicate}) => (
+            <li key={letter} data-correct={correct}>
+              <span className="letter">{letter}</span>
+              <div>
+                <strong>{correct ? "Correct answer" : "Distractor"}</strong>
+                <span className="choice">{text}</span>
+                {duplicate && <small className="duplicate">Repeated after ignoring spaces and case</small>}
+              </div>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="unpaired">Model output unavailable for this ID. The human options and answer are shown on their own.</p>
+      )}
+    </section>
+  );
 }
 
-export default MAIN;
+export default function Comparison({data, copy, copied}) {
+  const {id, gold, predicted, human, model, context, question} = data;
+  return (
+    <article data-question-id={id}>
+      <div className="eyebrow">
+        <span role="status">Question {id} · {model ? "Paired" : "Human only"}</span>
+        <button id="copy" onClick={copy}>Copy link</button>
+        <span role="status">{copied}</span>
+      </div>
+      <h1 id="question" tabIndex="-1">{question}</h1>
+      <details>
+        <summary>Read context</summary>
+        <p>{context}</p>
+      </details>
+      <section className="key">
+        <h2>Correct answer <span lang="zh-Hant">正解</span></h2>
+        <p>{gold.text}</p>
+        <div className="positions">
+          {predicted && <strong>Model · {predicted.letter}</strong>}
+          <strong>Human · {gold.letter}</strong>
+        </div>
+        {predicted && predicted.text !== gold.text &&
+          <small>Matches after normalizing spacing and case. Original text is shown below.</small>}
+      </section>
+      <p className="hint">Distractors <span lang="zh-Hant">誘答選項</span> are the incorrect alternatives. Each list keeps its own order.</p>
+      <div className="columns">
+        <Column source="model" choices={model}/>
+        <Column source="human" choices={human}/>
+      </div>
+    </article>
+  );
+}

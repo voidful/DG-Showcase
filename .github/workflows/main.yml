@@ -1,23 +1,43 @@
 name: Build and Deploy
 on:
   push:
-    branches:
-      - master
+    branches: [master]
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: dg-showcase-pages
+  cancel-in-progress: false
+
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Build 🔧
-        uses: actions/checkout@v2
-      - uses: actions/setup-node@v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: '10.x'
-      - run: |
-          npm install
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Check source pairs and generated files
+        run: |
+          python3 -m unittest discover -s result
+          python3 result/create_list.py --check
+      - name: Build and test
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm test
           npm run build
-
-      - name: Deploy 🚀
-        uses: peaceiris/actions-gh-pages@v3
+      - name: Publish static files to the existing gh-pages branch
+        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
         with:
-          github_token: ${{ secrets.ACCESS_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./build
+      # Pushes made with GITHUB_TOKEN don't trigger a branch-based Pages build.
+      - name: Request Pages build
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
