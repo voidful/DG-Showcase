@@ -8,6 +8,8 @@ Enter a question ID and choose **Go**. Read the answer key, then compare the two
 
 輸入題號就能回到原題。「Correct answer」為資料標示的正解，「Distractor」為誘答選項。兩欄分別編號。沒有模型輸出的題目只展示人工選項，不能算成模型答錯。
 
+[Comparison data](result) · [Dependencies](package.json) · [Source](src) · [License](LICENSE)
+
 ## What is being compared?
 
 - 5,792 question IDs in [human references](result/race_test_gold.jsonl), 5,703 corresponding rows in [model output](result/test_rank.jsonl) and 89 human-only IDs. Join by ID, never by line number.
